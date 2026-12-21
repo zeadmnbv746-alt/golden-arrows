@@ -1,0 +1,50 @@
+name: Build Golden Arrows Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Extract Game ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          test -n "$ZIP"
+          mkdir app
+          unzip -q "$ZIP" -d app
+          PACKAGE=$(find app -name package.json | head -n 1)
+          test -n "$PACKAGE"
+          cd "$(dirname "$PACKAGE")"
+          npm install
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-arrows-debug-apk
+          path: app/**/android/app/build/outputs/apk/debug/*.apk
