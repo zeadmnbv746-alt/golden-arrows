@@ -35,6 +35,7 @@ jobs:
           test -n "$PACKAGE"
           cd "$(dirname "$PACKAGE")"
           npm install
+          npm run build
           if [ ! -d android ]; then
             npx cap add android
           fi
