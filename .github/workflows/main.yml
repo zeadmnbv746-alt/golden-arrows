@@ -1,3 +1,4 @@
+
 name: Build Golden Arrows Android APK
 
 on:
@@ -5,6 +6,9 @@ on:
   push:
     branches:
       - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -31,15 +35,44 @@ jobs:
           test -n "$ZIP"
           mkdir app
           unzip -q "$ZIP" -d app
+
           PACKAGE=$(find app -name package.json | head -n 1)
           test -n "$PACKAGE"
           cd "$(dirname "$PACKAGE")"
+
           npm install
-          npm run build
+          npm run build --if-present
+
+          node -e "
+          const fs = require('fs');
+          const config = 'capacitor.config.ts';
+
+          if (!fs.existsSync(config)) {
+            throw new Error('capacitor.config.ts not found');
+          }
+
+          if (!fs.existsSync('dist/index.html') &&
+              fs.existsSync('www/index.html')) {
+            let content = fs.readFileSync(config, 'utf8');
+            content = content.replace(
+              /webDir\s*:\s*(['\"])[^'\"]+\1/,
+              \"webDir: 'www'\"
+            );
+            fs.writeFileSync(config, content);
+          }
+
+          if (!fs.existsSync('dist/index.html') &&
+              !fs.existsSync('www/index.html')) {
+            throw new Error('Game web files not found');
+          }
+          "
+
           if [ ! -d android ]; then
             npx cap add android
           fi
+
           npx cap sync android
+
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -49,3 +82,4 @@ jobs:
         with:
           name: golden-arrows-debug-apk
           path: app/**/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
